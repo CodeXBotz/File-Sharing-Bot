@@ -5,6 +5,7 @@ from plugins import web_server
 
 import pyromod.listen
 from pyrogram import Client
+from pyrogram import raw, utils
 from pyrogram.enums import ParseMode
 import sys
 from datetime import datetime
@@ -54,7 +55,17 @@ class Bot(Client):
                 self.LOGGER(__name__).info("\nBot Stopped. Join https://t.me/CodeXBotzSupport for support")
                 sys.exit()
         try:
-            db_channel = await self.get_chat(CHANNEL_ID)
+            try:
+                db_channel = await self.get_chat(CHANNEL_ID)
+            except ValueError:
+                # Fresh session (no cached peers, e.g. Railway/Heroku/Docker): the bot has
+                # never seen the channel, so ask Telegram for it by id and retry once.
+                await self.invoke(
+                    raw.functions.channels.GetChannels(
+                        id=[raw.types.InputChannel(channel_id=utils.get_channel_id(CHANNEL_ID), access_hash=0)]
+                    )
+                )
+                db_channel = await self.get_chat(CHANNEL_ID)
             self.db_channel = db_channel
             test = await self.send_message(chat_id = db_channel.id, text = "Test Message")
             await test.delete()
