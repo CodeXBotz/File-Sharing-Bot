@@ -85,6 +85,32 @@ async def get_message_id(client, message):
     else:
         return 0
 
+class _SafeCaptionDict(dict):
+    # Unknown placeholders (e.g. a stray "{name}") are left as typed instead of raising KeyError.
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+def build_caption(msg, custom_caption):
+    """Return the caption to send for a stored message.
+
+    CUSTOM_CAPTION is applied to every media type that has a file name
+    (document, video, audio, animation), not only documents. A bad template
+    falls back to the original caption instead of dropping the file.
+    """
+    previous = "" if not msg.caption else msg.caption.html
+    if not custom_caption:
+        return previous
+    media = msg.document or msg.video or msg.audio or msg.animation
+    if not media:
+        return previous
+    try:
+        return custom_caption.format_map(_SafeCaptionDict(
+            previouscaption=previous,
+            filename=getattr(media, "file_name", None) or "",
+        ))
+    except (ValueError, IndexError, AttributeError):
+        return previous
+
 def get_readable_time(seconds: int) -> str:
     count = 0
     up_time = ""
